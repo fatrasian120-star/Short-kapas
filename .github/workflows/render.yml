@@ -1,0 +1,63 @@
+name: render-klip-tes
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/render.py", "scripts/fetch_assets.py", "cards/**", ".github/workflows/render.yml"]
+  workflow_dispatch:
+    inputs:
+      pct: { description: "Ukuran (50 = 540x960, 100 = 1080x1920)", default: "50" }
+      samples: { description: "Sample Cycles", default: "32" }
+concurrency: { group: render, cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  PCT: ${{ inputs.pct || '50' }}
+  SAMPLES: ${{ inputs.samples || '32' }}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: true
+      matrix:
+        range: ["1-8", "9-16", "17-24", "25-32", "33-40", "41-48", "49-56", "57-64", "65-72", "73-80", "81-88", "89-96"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Pasang Blender (bpy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+          pip install -q bpy==5.3.1
+      - name: Unduh aset Poly Haven (CC0)
+        run: python scripts/fetch_assets.py
+      - name: Render
+        env: { RANGE: "${{ matrix.range }}" }
+        run: python -u scripts/render.py --frames "$RANGE" --pct "$PCT" --samples "$SAMPLES"
+      - uses: actions/upload-artifact@v4
+        with: { name: "frames-${{ matrix.range }}", path: out/*.png, retention-days: 3 }
+  gabung:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: frames-*, path: frames, merge-multiple: true }
+      - name: Jadikan MP4
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          test "$(ls frames/*.png | wc -l)" -eq 96
+          mkdir hasil
+          ffmpeg -loglevel error -framerate 24 -i frames/f%04d.png -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart hasil/klip_tes.mp4
+          ffmpeg -loglevel error -i hasil/klip_tes.mp4 -vf "select='not(mod(n\,8))',scale=270:480,tile=6x2" -frames:v 1 hasil/lembar_frame.jpg
+      - uses: actions/upload-artifact@v4
+        with: { name: klip-tes, path: hasil/ }
+      - name: Simpan ke branch hasil
+        run: |
+          cd hasil
+          git init -q -b hasil
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add . && git commit -q -m "Hasil render run $GITHUB_RUN_NUMBER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" hasil
