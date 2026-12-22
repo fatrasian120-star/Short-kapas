@@ -102,7 +102,7 @@ def texmat(name,tex,tint,scale,bump=1.0,flat=0.55):
 bm=bmesh.new(); bmesh.ops.create_grid(bm,x_segments=220,y_segments=220,size=40)
 for v in bm.verts:
     d=max(0,v.co.y-12); v.co.z=noise.noise(v.co*0.5)*0.05+noise.noise(v.co*0.09)*d*0.18+noise.noise(v.co*4)*0.008
-mesh("ground",bm,texmat("gr","dry_ground_01","#c4925c",0.45,1.0,0.25) if ASSETS else mat("#a8774a","#c89c66",1.1,bump=0.7),0,True)
+mesh("ground",bm,texmat("gr","dry_ground_01","#c4925c",0.3,0.3,0.8) if ASSETS else mat("#a8774a","#c89c66",1.1,bump=0.7),0,True)
 for i in range(420):
     x,y=rnd.uniform(-8,8),rnd.uniform(-5,9); r=rnd.uniform(0.012,0.045)
     blob((x,y,r*0.3),(r,r,r*0.6),mat("#8a7462","#a89480",8),0.3,2,1,0,seed=i)
@@ -235,18 +235,28 @@ def pose(f):
     man.rotation_euler=q.to_euler(); man.location=Vector((MX,MY,0))+q@Vector((0,(4.95-(4.5-2.8))*R,0))
     u,v_=ROCK[k]
     if 40<k<66: u+=0.6*ease(min(1,(k-40)/10))*(1 if k<58 else max(0,(66-k)/8))   # keep the rock off his face
-    if f<66:
-        t=max(0,min(1,(f-30)/8)); rk.location=(MX+u*R, -0.08*(1-max(0,(f-58)/8)), (4.95-v_)*R)
-        rk.rotation_euler=(0,0.0 if f<55 else (f-55)*0.22,0)
-    else:
-        t=min(1,(f-66)/6); rk.location=(SX,0.03,1.0-0.55*t)
-    w=0.0 if f<65 else math.exp(-(f-65)/6)*math.sin((f-65)*0.9)
-    big.scale=(1+0.09*w,1+0.09*w,1-0.14*w)
+    HIT=74
+    def held(k_,u_,w_):
+        if 40<k_<66: u_+=0.6*ease(min(1,(k_-40)/10))*(1 if k_<58 else max(0,(66-k_)/8))
+        return Vector((MX+u_*R,-0.08,(4.95-w_)*R))
+    if f<58:
+        rk.location=held(k,*ROCK[k]); rk.rotation_euler=(0,0 if f<55 else (f-55)*0.22,0); rk.scale=(1,1,1)
+    else:   # big readable lob: up out of his hands, hang, then drop fast into the sack
+        t=min(1,(f-58)/(HIT-58)); p0=held(57,*ROCK[57]); p1=Vector((SX,-0.08,1.05))
+        x=p0.x+(p1.x-p0.x)*min(1,t*1.15); apex=2.55
+        z=p0.z+(apex-p0.z)*(1-(1-t/0.55)**2) if t<0.55 else apex-(apex-p1.z)*((t-0.55)/0.45)**2
+        if f>HIT: z=p1.z-0.6*min(1,(f-HIT)/3)
+        rk.location=(x,-0.08 if f<=HIT else 0.03,z); rk.rotation_euler=(0,(min(f,HIT)-55)*0.34,0)
+        st=1+0.25*max(0,t-0.75)/0.25 if f<=HIT else 1; rk.scale=(1/st**0.5,1/st**0.5,st)
+    w=0.0 if f<=HIT else math.exp(-(f-HIT)/5)*math.cos((f-HIT-1)*0.95)
+    big.scale=(1+0.16*w,1+0.16*w,1-0.24*w)
+    if HIT<f<HIT+10:   # impact shake
+        k_=0.035*(1-(f-HIT)/10); co.location=pos+Vector((0,0,k_*math.sin((f-HIT)*2.6)))
     for o,dx,up in puffs:
-        t=(f-64)/24
+        t=(f-HIT)/20
         o.hide_render=not(0<=t<=1.2)
         for c in o.children: c.hide_render=o.hide_render
-        o.location=(SX+dx*min(t,1.2),-0.1,1.1+up*t-0.9*t*t) if t>=0 else (SX,0,0.5)
+        o.location=(SX+1.5*dx*min(t,1.2),-0.25,1.15+1.6*up*t-1.5*t*t); o.scale=(1.5,)*3 if t>=0 else (SX,0,0.5)
 # sun + sky
 sd=bpy.data.lights.new("s",'SUN'); sd.energy=4.2; sd.angle=math.radians(2.5); sd.color=(1.0,0.9,0.76)
 so=link(bpy.data.objects.new("s",sd)); so.rotation_euler=(math.radians(48),0,math.radians(-34))
