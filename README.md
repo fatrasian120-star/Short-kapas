@@ -1,8 +1,8 @@
-# Short-kapas
+# Short-kapas — "Kapas Paling Berat di Pasar"
 
-Klip tes 4 detik (96 frame, 24 fps): pedagang memasukkan batu ke karung kapas.
+1580 frame, 24 fps, 1080x1920. Timeline di `scripts/show.py`.
 
-- Hasil: branch `hasil` → `klip_tes.mp4`
-- Render ulang: tab **Actions** → **render-klip-tes** → **Run workflow** (ukuran 100 = 1080x1920)
+- Preview still: ubah `stills.txt` lalu push → branch `still`
+- Render penuh: ubah `render-penuh.txt` (atau tab Actions → render-penuh → Run workflow) → branch `hasil`
 
-Aset tekstur, langit, dan properti: Poly Haven (CC0). Gambar karakter di `cards/` dilukis dengan Cartoon Shorts Kit (free).
+Aset tekstur/langit/properti: Poly Haven (CC0). Gambar karakter di `cards/` dilukis dengan Cartoon Shorts Kit (free).

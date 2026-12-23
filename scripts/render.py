@@ -1,9 +1,10 @@
-"""Test clip: 96 frames at 24 fps, the merchant drops a rock into a cotton sack.
-python render.py --frames 1-96 --pct 50 --samples 32 [--no-assets]"""
+"""The full short, 1580 frames at 24 fps, cut to the narration (timeline in show.py).
+python render.py --frames 1-100 (or 58,190,330) --pct 100 --samples 40 [--no-assets]"""
 import bpy,bmesh,math,random,sys,os,json,argparse,time
 from mathutils import Vector,noise,Quaternion
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import show
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
-ap=argparse.ArgumentParser(); ap.add_argument("--frames",default="1-96"); ap.add_argument("--pct",type=int,default=50)
+ap=argparse.ArgumentParser(); ap.add_argument("--frames",default="1"); ap.add_argument("--pct",type=int,default=50)
 ap.add_argument("--samples",type=int,default=32); ap.add_argument("--no-assets",action="store_true"); ap.add_argument("--out",default="out")
 A=ap.parse_args(sys.argv[1:]); ASSETS=not A.no_assets; AD=os.path.join(ROOT,"assets")
 rnd=random.Random(7)
@@ -181,11 +182,85 @@ if ASSETS:
     model("barrel_03",[(-2.0,3.4,0,1.0,0.4),(2.45,3.0,0,1.0,2.0),(2.95,3.6,0,0.9,1.0)])
     model("wooden_crate_01",[(1.75,3.9,0,1.3,0.5),(-1.45,3.9,0,1.2,-0.4)])
     model("grass_medium_01",[(rnd.uniform(-4,4),rnd.uniform(2.6,6.5),0,rnd.uniform(.7,1.1),rnd.uniform(0,6)) for i in range(60)])
-scale(2.3,4.4,-0.14)
 
-# ---------------- the acted part ----------------
-R=0.29; MX,MY=-0.48,0.22
-ROCK={int(k):v for k,v in json.load(open(os.path.join(ROOT,"cards","rock.json"))).items()}
+
+
+# ---------------- market details ----------------
+def group(name,fn):
+    before=set(sc.collection.objects); fn(); e=link(bpy.data.objects.new(name,None))
+    for o in set(sc.collection.objects)-before-{e}:
+        if o.parent is None: o.parent=e
+    return e
+def text(body,size,loc,col,line=True):
+    cu=bpy.data.curves.new(body,'FONT'); cu.body=body; cu.size=size; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.extrude=0.01; cu.offset=size*0.024
+    o=link(bpy.data.objects.new(body,cu)); o.location=loc; o.rotation_euler=(math.pi/2,0,0); cu.materials.append(mat(col)); return o
+def sign(body,size,loc,w,h,col="#fbf4e4",tc="#c8302a",sub=None):
+    def build():
+        x,y,z=loc; box((x,y,z),(w,0.07,h),mat(col),0.022,0.03)
+        text(body,size,(x,y-0.045,z+(h*0.14 if sub else 0)),tc)
+        if sub: text(sub,size*0.55,(x,y-0.045,z-h*0.24),"#241a1c")
+    return group("sign",build)
+cloth=["#d8432f","#f2b824","#2f8f6a","#2a6ab8","#f4ead2","#c8507a"]
+def stall(x,y,stripe,fruit,yaw):
+    def build():
+        wd=mat("#8a5a34")
+        for dx in (-0.62,0.62):
+            for dy in (-0.3,0.3): rod((dx,dy,0),(dx,dy,1.95 if dy>0 else 1.75),0.035,wd,0.008)
+        box((0,0,0.72),(1.45,0.75,0.1),wd)
+        box((0,0,0.36),(1.3,0.6,0.55),mat("#9a6a40"),0.014)
+        for i in range(7): box((-0.63+i*0.21,0,1.92),(0.21,0.95,0.05),mat(stripe if i%2 else "#fbf4e4"),0.009,0.008,(0.22,0,0))
+        for i in range(7): blob((-0.63+i*0.21,-0.46,1.76),(0.1,0.02,0.09),mat(stripe if i%2 else "#fbf4e4"),0,1,2,0.007,True,(0,0,0))
+        for j,c in enumerate(fruit):
+            bx_=-0.45+j*0.45; box((bx_,-0.08,0.85),(0.4,0.42,0.14),mat("#6a4024"),0.01)
+            for i in range(12): blob((bx_+rnd.uniform(-.14,.14),-0.08+rnd.uniform(-.15,.15),0.95+rnd.random()*0.07),(0.075,)*3,mat(c),0.08,2,2,0.007,True,seed=i)
+    e=group("stall",build); e.location=(x,y,0); e.rotation_euler=(0,0,yaw)
+stall(-2.15,4.2,"#d8432f",("#e8542a","#f2b824","#6aa83a"),0.3)
+stall(2.2,4.6,"#2a6ab8",("#c8303a","#8a3a8a","#f08a20"),-0.3)
+def bunting(y,z,sag,off):
+    pts=[(-5+i*0.34,y,z-sag*(1-((i%12)/6-1)**2)) for i in range(31)]
+    for a,b in zip(pts,pts[1:]): rod(a,b,0.008,mat("#3a2a20"),0)
+    for i,(x,yy,zz) in enumerate(pts[:-1]):
+        bm=bmesh.new(); v=[bm.verts.new(q) for q in ((x+0.03,yy,zz),(x+0.29,yy,zz),(x+0.16,yy,zz-0.3))]; bm.faces.new(v)
+        mesh("flag",bm,mat(cloth[(i+off)%len(cloth)]),0)
+bunting(6.3,3.95,0.42,0); bunting(7.6,4.9,0.5,3)
+sign("PASAR KAPAS",0.27,(0.35,6.7,3.05),2.3,0.55,"#2f5a52","#fbf4e4")
+def cart(x,y):
+    def build():
+        wd=mat("#a0703f")
+        box((0,0,0.62),(1.3,0.7,0.32),wd)
+        for dx in (-0.42,0.42):
+            for k_ in range(8):
+                a=k_*math.pi/8; rod((dx-0.3*math.cos(a),-0.4,0.32-0.3*math.sin(a)),(dx+0.3*math.cos(a),-0.4,0.32+0.3*math.sin(a)),0.022,mat("#5a3a22"),0.006)
+            for k_ in range(20):
+                a=k_*math.pi/10; b=a+math.pi/10
+                rod((dx+0.31*math.cos(a),-0.4,0.32+0.31*math.sin(a)),(dx+0.31*math.cos(b),-0.4,0.32+0.31*math.sin(b)),0.035,mat("#3c2a20"),0.006)
+        for i in range(9): blob((rnd.uniform(-.45,.45),rnd.uniform(-.2,.2),0.9+rnd.random()*0.16),(0.2,0.2,0.17),cotton,0.3,2,3,0.01,True,seed=i+40)
+    e=group("cart",build); e.location=(x,y,0); e.rotation_euler=(0,0,0.15)
+cart(-1.15,5.7)
+for x in (-3.0,3.05):
+    rod((x,5.6,0),(x,5.6,2.6),0.05,mat("#2c2a34"),0.01); box((x,5.6,2.72),(0.26,0.26,0.3),mat("#ffd86a"),0.012)
+    box((x,5.6,2.92),(0.36,0.36,0.08),mat("#2c2a34"),0.01)
+for i in range(70):
+    x=rnd.uniform(-5,5); y=rnd.uniform(3.0,6.6)
+    if abs(x)<0.8 and y<4: continue
+    for j in range(5):
+        px,py=x+rnd.uniform(-.1,.1),y+rnd.uniform(-.1,.1); h=rnd.uniform(.1,.24)
+        rod((px,py,0),(px,py,h),0.006,mat("#56742c"),0)
+        blob((px,py,h),(0.032,)*3,mat(rnd.choice(["#f2c824","#e8505a","#fbf4e4","#b86ad0"])),0,1,1,0,True,seed=j)
+def chicken(x,y,face):
+    def build():
+        white=mat("#fbf6ec"); blob((0,0,0.2),(0.15,0.11,0.12),white,0.05,1,3,0.009,True,(0,0,0))
+        blob((0.13,0,0.34),(0.07,)*3,white,0,1,2,0.008,True); blob((0.2,0,0.33),(0.045,0.02,0.02),mat("#f08a20"),0,1,1,0.005)
+        blob((0.13,0,0.42),(0.035,0.015,0.035),mat("#d8322a"),0,1,1,0.005); blob((-0.15,0,0.28),(0.07,0.03,0.09),white,0.2,2,2,0.007,True)
+        for d in (-0.04,0.04): rod((d,0,0.1),(d,0,0),0.01,mat("#f08a20"),0.004)
+    e=group("hen",build); e.location=(x,y,0); e.scale=(face*0.9,0.9,0.9); return e
+HENS=[chicken(-1.75,2.7,1),chicken(1.85,3.0,-1),chicken(1.45,3.4,-1)]
+for i in range(26):
+    x=-60+i*5+rnd.uniform(-2,2); blob((x,48+rnd.uniform(-3,3),0),(rnd.uniform(6,10),3,rnd.uniform(3,6.5)),mat("#7a9ab0" if i%2 else "#90acb8"),0.25,1.2,3,0,True,(0,0,0),seed=i)
+
+# ---------------- actors ----------------
+R=0.29
+INDEX=json.load(open(os.path.join(ROOT,"cards","index.json")))
 def card_material():
     m=bpy.data.materials.new("card"); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); N=nt.nodes.new; L=nt.links.new
     out=N("ShaderNodeOutputMaterial"); t=N("ShaderNodeTexImage"); t.extension='CLIP'; nm=N("ShaderNodeTexImage"); nm.extension='CLIP'
@@ -197,66 +272,291 @@ def card_material():
     tr=N("ShaderNodeBsdfTransparent"); mix=N("ShaderNodeMixShader")
     L(t.outputs["Alpha"],mix.inputs["Fac"]); L(tr.outputs[0],mix.inputs[1]); L(add.outputs[0],mix.inputs[2]); L(mix.outputs[0],out.inputs["Surface"])
     return m,t,nm
-s9=9*R; bm=bmesh.new()
-v=[bm.verts.new((px*s9/2,pz*s9/2,0)) for px,pz in ((-1,-1),(1,-1),(1,1),(-1,1))]; f=bm.faces.new(v); uv=bm.loops.layers.uv.new()
-for l,c in zip(f.loops,((0,0),(1,0),(1,1),(0,1))): l[uv].uv=c
-me=bpy.data.meshes.new("he"); bm.to_mesh(me); bm.free(); man=link(bpy.data.objects.new("he",me))
-cm,tex_c,tex_n=card_material(); me.materials.append(cm)
+ACTORS={}
+for who in show.T:
+    bm=bmesh.new(); s9=9*R
+    v=[bm.verts.new((px*s9/2,pz*s9/2,0)) for px,pz in ((-1,-1),(1,-1),(1,1),(-1,1))]; fc=bm.faces.new(v); uv=bm.loops.layers.uv.new()
+    for l,c in zip(fc.loops,((0,0),(1,0),(1,1),(0,1))): l[uv].uv=c
+    me=bpy.data.meshes.new(who); bm.to_mesh(me); bm.free(); o=link(bpy.data.objects.new(who,me))
+    m,c,n=card_material(); me.materials.append(m); ACTORS[who]=(o,c,n)
 
-def group(name,fn):
-    """build objects with fn(), parent them to one empty so they move / squash together"""
-    before=set(sc.collection.objects); fn(); e=link(bpy.data.objects.new(name,None))
-    for o in set(sc.collection.objects)-before-{e}: o.parent=e
-    return e
-SX=0.5
-big=group("sack",lambda: sack((0,0,0),1.2,True,3)); big.location=(SX,0,0)
-rk=group("rock",lambda: rock((0,0,0),0.21,4))
-for i,(x,y) in enumerate(((-1.2,-0.3),(-1.35,0.45),(-1.05,0.6),(1.3,-0.35))): rock((x,y,0.09),0.14+0.02*(i%3),i+9)
-puffs=[]
-for i in range(9):
-    a=rnd.uniform(0,6.28); puffs.append((group("p%d"%i,lambda: [blob((rnd.uniform(-.04,.04),0,rnd.uniform(-.03,.03)),(0.045,)*3,cotton,0.4,2.5,2,0.003,True,seed=i*5+j) for j in range(4)]),math.cos(a)*rnd.uniform(.25,.6),rnd.uniform(.5,1.3)))
+def hide(g,flag):
+    g.hide_render=flag
+    for c in g.children_recursive: c.hide_render=flag
+def ease(t): t=max(0,min(1,t)); return t*t*t*(t*(t*6-15)+10)
+def keyed(keys,f):
+    if f<=keys[0][0]: return keys[0][1:]
+    for a,b in zip(keys,keys[1:]):
+        if a[0]<=f<=b[0]:
+            t=ease((f-a[0])/(b[0]-a[0])) if b[0]>a[0] else 1
+            return tuple(Vector(p).lerp(Vector(q),t) if isinstance(p,tuple) else p+(q-p)*t for p,q in zip(a[1:],b[1:]))
+    return keys[-1][1:]
+def lob(p0,p1,t,h):
+    t=max(0,min(1,t)); return Vector(p0).lerp(Vector(p1),t)+Vector((0,0,h*4*t*(1-t)))
+def pop(o,f,t0,base=1.0):
+    """comic pop-in"""
+    t=(f-t0)/8; hide(o,f<t0)
+    k_=0.01 if t<0 else (1+0.35*math.sin(min(t,1)*math.pi)) if t<1 else 1.0
+    o.scale=(k_*base,)*3
+def centred(e):
+    """move a group's origin to the middle of its children so it can scale / bounce"""
+    bpy.context.view_layer.update(); cs=[c.location for c in e.children]; c0=sum(cs,Vector())/len(cs)
+    for c in e.children: c.location-=c0
+    e.location=c0; e["home"]=tuple(c0); return e
+
+brass=mat("#c8922c","#e0b040",8,rough=0.45); iron=mat("#3c3a44","#57525c",14); wd=mat("#8a5a34","#6a4024",12,bump=0.4)
+gold=mat("#f2b824","#ffd45a",9,rough=0.4); white=mat("#fbf4e4"); red=mat("#c8302a"); ink_=mat("#241a1c")
+def puffset(n,size,m,seed0):
+    return [(group("p",lambda: [blob((rnd.uniform(-.05,.05),0,rnd.uniform(-.04,.04)),(size,)*3,m,0.4,2.5,2,0.003,True,seed=seed0+i*5+j) for j in range(4)]),rnd.uniform(-1,1),rnd.uniform(.4,1.3)) for i in range(n)]
+def burst(ps,f,t0,origin,spread=0.6,dur=22):
+    for o,dx,up in ps:
+        t=(f-t0)/dur; hide(o,not(0<=t<=1.1)); t=max(0,t)
+        o.location=Vector(origin)+Vector((spread*dx*t,-0.1,1.4*up*t-1.4*t*t))
+def rocks(n,r,seed0): return [group("rk",lambda: rock((0,0,0),r,seed0+i)) for i in range(n)]
+def sackobj(s,fluff,seed):
+    return group("sk",lambda: sack((0,0,0),s,fluff,seed))
+
+S={}
+# 1 hook
+def s1():
+    S["sack1"]=sackobj(1.2,True,3); S["rk1"]=rocks(1,0.21,4)[0]
+    for i,(x,y) in enumerate(((-1.2,-0.3),(-1.35,0.45),(-1.05,0.6),(1.3,-0.35))): rock((x,y,0.09),0.14+0.02*(i%3),i+9)
+    S["puff1"]=puffset(9,0.05,cotton,100)
+S["set1"]=group("set1",s1)
+# 2 + 4 the hanging scale
+SX,SY=0.02,0.45
+def s24():
+    for x in (SX-0.66,SX+0.66): rod((x,SY+0.12,0),(x,SY+0.12,2.72),0.055,wd,0.014)
+    box((SX,SY+0.12,2.72),(1.62,0.13,0.13),wd); rod((SX,SY,2.72),(SX,SY,2.5),0.014,iron,0.006)
+    def disc(r,d,y,z,m,line=0.012):
+        bm=bmesh.new(); bmesh.ops.create_cone(bm,cap_ends=True,segments=40,radius1=r,radius2=r,depth=d)
+        o=mesh("disc",bm,m,line); o.location=(SX,y,z); o.rotation_euler=(math.pi/2,0,0); return o
+    disc(0.3,0.09,SY,2.2,brass); disc(0.245,0.02,SY-0.055,2.2,white,0.006)
+    for i in range(11):
+        a=math.radians(135-27*i); rod((SX+math.cos(a)*0.17,SY-0.075,2.2+math.sin(a)*0.17),(SX+math.cos(a)*0.22,SY-0.075,2.2+math.sin(a)*0.22),0.008,ink_,0)
+    rod((SX,SY,1.9),(SX,SY,1.6),0.012,rope,0.005)
+S["set24"]=group("set24",s24)
+S["needle"]=group("needle",lambda: (rod((0,0,-0.04),(0,0,0.19),0.016,red,0.005),blob((0,0,0),(0.035,)*3,ink_,0,1,2,0,True))); S["needle"].location=(SX,SY-0.09,2.2)
+def hanging():
+    for dx in (-0.22,0.22): rod((0,0,0.95),(dx,0,-0.23),0.012,rope,0.005)
+    sack((0,0,-0.95),0.95,True,5)
+S["load"]=group("load",hanging)
+S["sg2"]=sign("KAPAS",0.21,(SX,SY+0.03,3.08),1.36,0.54,sub="DIBAYAR PER KILO")
+S["sg4"]=centred(sign("100 KG!",0.3,(SX,SY-0.05,3.12),1.5,0.64,"#ffd45a",sub="REKOR PASAR"))
+S["coins"]=[group("coin",lambda: blob((0,0,0),(0.075,0.022,0.075),gold,0.0,1,3,0.008,True,(0,0,0))) for i in range(14)]
+S["tuft"]=group("tuft",lambda: [blob((rnd.uniform(-.06,.06),rnd.uniform(-.03,.03),rnd.uniform(-.04,.04)),(rnd.uniform(.045,.07),)*3,cotton,0.4,2.5,3,0.003,True,seed=90+j) for j in range(7)])
+S["confetti"]=[(group("cf",lambda: box((0,0,0),(0.06,0.008,0.038),mat(cloth[i%6]),0.003,0)),rnd.uniform(-1.6,1.6),rnd.uniform(-.4,1.2),rnd.uniform(0,1),rnd.uniform(0,6)) for i in range(110)]
+# 3 day one, two, three
+S["set3"]=group("set3",lambda: (sack((1.95,1.6,0),0.8,True,31),sack((-1.75,1.3,0),0.75,True,32)))
+S["sack3"]=sackobj(1.0,True,33)
+S["day"]=[centred(sign("HARI %d"%i,0.3,(0,0.9,3.05),1.25,0.5,"#fbf4e4")) for i in (1,2,3)]
+S["sold"]=centred(sign("TERJUAL!",0.26,(0.1,0.9,3.05),1.45,0.5,"#ffd45a"))
+S["rk3"]=rocks(3,0.19,50)
+def boulder():
+    rock((0,0,0),0.48,77)
+    for j in range(5): blob((-0.12+j*0.06,-0.5,0.05+0.04*(j%2)),(0.09,)*3,cotton,0.45,2.5,3,0.006,True,seed=j)
+S["boulder"]=group("boulder",boulder)
+S["wad"]=group("wad",lambda: [blob((rnd.uniform(-.05,.05),0,rnd.uniform(-.04,.04)),(0.085,)*3,cotton,0.4,2.5,3,0.006,True,seed=60+j) for j in range(5)])
+S["puff3"]=puffset(7,0.045,cotton,200)
+# 5 + 6 + 7 the hoist
+HX,HY=-0.12,0.28
+def frame_():
+    for x in (HX-1.15,HX+1.15): rod((x,HY+0.2,0),(x,HY+0.2,3.55),0.07,wd,0.016)
+    box((HX,HY+0.2,3.55),(2.6,0.16,0.16),wd); blob((HX,HY,3.43),(0.1,0.05,0.1),iron,0,1,3,0.012,True)
+    for s_ in (-1,1): rod((HX+s_*1.15,HY+0.2,3.1),(HX+s_*0.72,HY+0.2,3.55),0.045,wd,0.012)
+S["hoist"]=group("hoist",frame_)
+S["rope1"]=group("rope1",lambda: rod((0,0,-0.5),(0,0,0.5),0.022,rope,0.008))
+S["rope2"]=group("rope2",lambda: rod((0,0,-0.5),(0,0,0.5),0.018,rope,0.007))
+S["sack5"]=sackobj(0.95,True,8)
+S["sg5"]=centred(sign("KARUNG JUARA",0.2,(HX,HY+0.1,3.95),1.9,0.45,"#ffd45a"))
+def torn():
+    pts=[(-.3,.62),(-.08,.4),(-.2,.3),(.05,.12),(.0,.02),(.18,.2),(.1,.34),(.28,.46),(.2,.66)]
+    bm=bmesh.new(); bm.faces.new([bm.verts.new((px,-0.395,pz)) for px,pz in pts]); mesh("tear",bm,mat("#2a1a12"),0)
+    for i in range(5): rock((rnd.uniform(-.12,.12),-0.36,0.2+rnd.random()*0.28),0.08,i+70)
+S["tear"]=group("tear",torn)
+S["rain"]=[(group("rn",lambda: rock((0,0,0),rnd.uniform(.09,.17),120+i)),1262+i*2.6+rnd.uniform(-2,2),rnd.uniform(-1,1),rnd.uniform(-1,1)) for i in range(30)]
+S["dust"]=puffset(12,0.085,mat("#d8b48a"),300); S["fluff6"]=puffset(14,0.055,cotton,400)
+S["crash"]=centred(group("crash",lambda: (text("GEDEBRAK!",0.4,(HX,-0.45,2.75),"#241a1c"),text("GEDEBRAK!",0.385,(HX,-0.49,2.76),"#ffd030"))))
+def star():
+    bm=bmesh.new(); v=[bm.verts.new((math.sin(i*math.pi/5)*(0.09 if i%2==0 else 0.04),0,math.cos(i*math.pi/5)*(0.09 if i%2==0 else 0.04))) for i in range(10)]
+    bm.faces.new(v); mesh("star",bm,mat("#ffd030"),0.008)
+S["stars"]=[group("st",star) for i in range(5)]
+def s7():
+    for i in range(22): rock((rnd.choice((-1,1))*rnd.uniform(.5,1.5)-.4,rnd.uniform(-.55,.4),0.08),rnd.uniform(.07,.16),200+i)
+    sack((1.55,-0.35,0),0.55,False,41)
+S["set7"]=group("set7",s7)
+S["sg7"]=centred(sign("KAPAS ASLI",0.25,(0.05,0.55,3.25),1.75,0.62,"#2f8f6a","#fbf4e4"))
+S["light"]=group("light",lambda: [blob((rnd.uniform(-.08,.08),0,rnd.uniform(-.05,.05)),(0.09,)*3,cotton,0.4,2.5,3,0.006,True,seed=80+j) for j in range(6)])
 
 cd=bpy.data.cameras.new("c"); cd.lens=48; cd.sensor_fit='VERTICAL'; cd.sensor_height=36
-co=link(bpy.data.objects.new("c",cd)); sc.camera=co; cd.dof.use_dof=True; cd.dof.aperture_fstop=1.6
-# (frame, camera, aim): move - land - hold
-CAM=[(1,(-0.12,-5.95,1.75),(-0.08,0,1.14)),(16,(-0.11,-5.8,1.74),(-0.07,0,1.13)),(32,(-0.14,-5.35,1.62),(-0.13,0,0.92)),
-     (40,(-0.14,-5.35,1.62),(-0.13,0,0.92)),(54,(0.0,-5.75,1.75),(0.0,0,1.28)),(68,(0.1,-5.35,1.74),(0.07,0,1.22)),(96,(0.09,-5.2,1.72),(0.07,0,1.25))]
-def ease(t): return t*t*t*(t*(t*6-15)+10)
-def cam_at(f):
-    for a,b in zip(CAM,CAM[1:]):
-        if a[0]<=f<=b[0]:
-            t=ease((f-a[0])/(b[0]-a[0])); return Vector(a[1]).lerp(Vector(b[1]),t),Vector(a[2]).lerp(Vector(b[2]),t)
+co=link(bpy.data.objects.new("c",cd)); sc.camera=co; cd.dof.use_dof=True; cd.dof.aperture_fstop=3.5
+def C(f,x,d,z,az): return (f,(x,-d,z),(x,0,az))
+CAM={
+ 1:[C(1,-.2,5.0,1.55,.95),C(12,-.2,4.95,1.55,.95),C(40,0,5.9,1.8,1.4),C(72,.05,5.8,1.8,1.4),C(80,.1,5.2,1.72,1.15),C(102,.1,5.15,1.72,1.15),C(116,-.2,4.75,1.68,1.25),C(155,-.2,4.65,1.68,1.25),C(172,-.3,4.0,1.65,1.4),C(204,-.3,3.9,1.65,1.4),C(216,0,4.9,1.72,1.22),C(232,0,4.8,1.72,1.22)],
+ 2:[C(233,-.5,4.9,1.75,1.35),C(250,0,7.3,1.95,1.65),C(292,0,7.0,1.95,1.65),C(310,0,6.3,1.8,1.4),C(348,0,6.2,1.8,1.4),C(364,-.45,5.0,1.7,1.3),C(375,-.45,5.0,1.7,1.3),C(392,-.4,4.7,1.65,1.25),C(437,-.2,5.8,1.85,1.8)],
+ 3:[C(438,0,6.0,1.95,1.45),C(502,0,5.7,1.9,1.4),C(520,.3,5.4,1.8,1.3),C(535,0,6.2,2.0,1.5),C(601,0,5.8,1.95,1.45),C(610,-.05,6.3,2.0,1.45),C(750,-.05,5.7,1.9,1.35),C(766,.05,5.0,1.75,1.2),C(798,.1,4.9,1.75,1.2),C(810,.3,6.2,1.95,1.5),C(828,.3,6.0,1.95,1.5)],
+ 4:[C(829,0,6.8,1.9,1.55),C(884,0,6.4,1.85,1.6),C(898,0,5.6,1.8,1.9),C(930,0,5.8,1.8,1.85),C(945,0,8.2,2.3,1.6),C(1011,0,7.8,2.25,1.55)],
+ 5:[C(1012,0,7.6,1.9,1.55),C(1044,0,7.2,1.9,1.55),C(1100,.05,8.0,1.9,1.95),C(1125,.05,8.0,1.9,1.95),C(1150,-.2,6.2,1.7,1.9),C(1178,-.25,5.8,1.65,1.9)],
+ 6:[C(1179,-.12,4.6,1.9,2.85),C(1198,-.12,4.4,1.9,2.75),C(1215,-.1,5.9,1.8,2.1),C(1238,-.1,5.9,1.8,2.1),C(1250,0,7.0,1.9,1.75),C(1320,-.05,6.4,1.8,1.45),C(1362,-.1,5.2,1.6,1.05)],
+ 7:[C(1363,.05,6.0,1.7,1.25),C(1430,.1,5.6,1.65,1.2),C(1446,.05,6.6,2.0,1.65),C(1500,0,6.2,1.95,1.6),C(1506,-.6,3.6,1.6,1.4),C(1518,-.6,3.5,1.6,1.4),C(1530,0,7.6,2.2,1.55),C(1580,0,8.0,2.25,1.55)]}
+def head(f,who="he"):
+    """world position of an actor's head centre"""
+    g=f if f%2 else f-1; p=show.pose(who,max(g,show.SCENES[show.scene_of(f)-1][0])); x,y,s=show.CAST[show.scene_of(f)][who]
+    return Vector((x,y,(4.95-p[4])*R*s))
+def hand(f,who,left=False):
+    g=f if f%2 else f-1; p=show.pose(who,max(g,show.SCENES[show.scene_of(f)-1][0])); x,y,s=show.CAST[show.scene_of(f)][who]
+    u,v=p[2] if left else p[3]; return Vector((x+u*R*s,y-0.1,(4.95-v)*R*s))
+
+def every_prop():
+    for key,v in S.items():
+        for o in (v if isinstance(v,list) else [v]): yield o[0] if isinstance(o,tuple) else o
+def on(*keys,flag=False):
+    for k_ in keys:
+        v=S[k_]
+        for o in (v if isinstance(v,list) else [v]): hide(o[0] if isinstance(o,tuple) else o,flag)
+
 def pose(f):
-    pos,aim=cam_at(f); co.location=pos; q=(aim-pos).to_track_quat('-Z','Y'); co.rotation_euler=q.to_euler()
-    cd.dof.focus_distance=(Vector((0,0,1.1))-pos).length
-    k=f if f%2 else f-1   # characters move on 2s
-    for node,suffix,space in ((tex_c,"", "sRGB"),(tex_n,"_n","Non-Color")):
-        img=bpy.data.images.load(os.path.join(ROOT,"cards",f"he_{k:04d}{suffix}.png"),check_existing=True); img.colorspace_settings.name=space; node.image=img
-    man.rotation_euler=q.to_euler(); man.location=Vector((MX,MY,0))+q@Vector((0,(4.95-(4.5-2.8))*R,0))
-    u,v_=ROCK[k]
-    if 40<k<66: u+=0.6*ease(min(1,(k-40)/10))*(1 if k<58 else max(0,(66-k)/8))   # keep the rock off his face
-    HIT=74
-    def held(k_,u_,w_):
-        if 40<k_<66: u_+=0.6*ease(min(1,(k_-40)/10))*(1 if k_<58 else max(0,(66-k_)/8))
-        return Vector((MX+u_*R,-0.08,(4.95-w_)*R))
-    if f<58:
-        rk.location=held(k,*ROCK[k]); rk.rotation_euler=(0,0 if f<55 else (f-55)*0.22,0); rk.scale=(1,1,1)
-    else:   # big readable lob: up out of his hands, hang, then drop fast into the sack
-        t=min(1,(f-58)/(HIT-58)); p0=held(57,*ROCK[57]); p1=Vector((SX,-0.08,1.05))
-        x=p0.x+(p1.x-p0.x)*min(1,t*1.15); apex=2.55
-        z=p0.z+(apex-p0.z)*(1-(1-t/0.55)**2) if t<0.55 else apex-(apex-p1.z)*((t-0.55)/0.45)**2
-        if f>HIT: z=p1.z-0.6*min(1,(f-HIT)/3)
-        rk.location=(x,-0.08 if f<=HIT else 0.03,z); rk.rotation_euler=(0,(min(f,HIT)-55)*0.34,0)
-        st=1+0.25*max(0,t-0.75)/0.25 if f<=HIT else 1; rk.scale=(1/st**0.5,1/st**0.5,st)
-    w=0.0 if f<=HIT else math.exp(-(f-HIT)/5)*math.cos((f-HIT-1)*0.95)
-    big.scale=(1+0.16*w,1+0.16*w,1-0.24*w)
-    if HIT<f<HIT+10:   # impact shake
-        k_=0.035*(1-(f-HIT)/10); co.location=pos+Vector((0,0,k_*math.sin((f-HIT)*2.6)))
-    for o,dx,up in puffs:
-        t=(f-HIT)/20
-        o.hide_render=not(0<=t<=1.2)
-        for c in o.children: c.hide_render=o.hide_render
-        o.location=(SX+1.5*dx*min(t,1.2),-0.25,1.15+1.6*up*t-1.5*t*t); o.scale=(1.5,)*3 if t>=0 else (SX,0,0.5)
+    n=show.scene_of(f)
+    for o in every_prop(): hide(o,True); o.scale=(1,1,1)
+    pos,aim=keyed(CAM[n],f); shake=Vector()
+    for hit,amp in ((80,0.035),(918,0.02),(1203,0.05),(1262,0.08),(1286,0.05),(1300,0.04)):
+        if hit<f<hit+12: shake+=Vector((0.4,0,1))*(amp*(1-(f-hit)/12)*math.sin((f-hit)*2.6))
+    co.location=pos+shake; q=(aim-pos).to_track_quat('-Z','Y'); co.rotation_euler=q.to_euler(); cd.dof.focus_distance=(Vector((aim.x,0,1.3))-pos).length
+    g=f if f%2 else max(f-1,show.SCENES[n-1][0])
+    for who,(o,c,nm) in ACTORS.items():
+        if who not in show.CAST[n]: o.hide_render=True; continue
+        o.hide_render=False; x,y,size=show.CAST[n][who]; name=INDEX[who][str(f)]
+        for node,suffix,space in ((c,"","sRGB"),(nm,"_n","Non-Color")):
+            img=bpy.data.images.load(os.path.join(ROOT,"cards",name+suffix+".png"),check_existing=True); img.colorspace_settings.name=space; node.image=img
+        br=1+0.008*math.sin(f/24*4.4+len(who)+x*3)
+        hop=0.09*abs(math.sin(f*0.32+x*4)) if who!="he" and (936<f<1011 or f>1522) else 0.0
+        o.scale=(size/br**0.5,size*br,1); o.rotation_euler=q.to_euler(); o.location=Vector((x,y,hop))+q@Vector((0,(4.95-(4.5-2.8))*R*size*br,0.012*list(ACTORS).index(who)))   # no two cards share a depth
+    for i,h in enumerate(HENS): h.location.z=0.05*max(0,math.sin(f*0.21+i*2)); h.rotation_euler=(0,0.22*max(0,math.sin(f*0.13+i*4)),0)
+
+    if n==1:
+        on("set1","sack1","rk1"); SXa=0.5; REL,HIT=46,80
+        def held(fr):
+            u,w=keyed([(a,Vector((b,c_,0))) for a,b,c_ in ((1,1.15,4.4),(14,1.15,4.4),(36,1.75,.45),(41,1.55,.35),(46,2.1,-.2))],fr)[0][:2]
+            return Vector((-.48+u*R,0.14,(4.95-w)*R))
+        rk=S["rk1"]
+        if f<REL: rk.location=held(f); rk.rotation_euler=(0,max(0,f-36)*0.15,0)
+        else:
+            t=min(1,(f-REL)/(HIT-REL)); p0=held(REL); p1=Vector((SXa,-0.05,1.05)); apex=2.7
+            z=p0.z+(apex-p0.z)*(1-(1-t/0.55)**2) if t<0.55 else apex-(apex-p1.z)*((t-0.55)/0.45)**2
+            if f>HIT: z=p1.z-0.6*min(1,(f-HIT)/3)
+            rk.location=(p0.x+(p1.x-p0.x)*min(1,t*1.15),p0.y+(p1.y-p0.y)*t if f<=HIT else 0.03,z); rk.rotation_euler=(0,(min(f,HIT)-36)*0.2,0)
+            st=1+0.25*max(0,t-0.75)/0.25 if f<=HIT else 1; rk.scale=(1/st**0.5,1/st**0.5,st)
+        w=0.0 if f<=HIT else math.exp(-(f-HIT)/5)*math.cos((f-HIT-1)*0.95)
+        S["sack1"].location=(SXa,0,0); S["sack1"].scale=(1+0.16*w,1+0.16*w,1-0.24*w)
+        burst(S["puff1"],f,HIT,(SXa,-0.2,1.15),0.55,20)
+    elif n in (2,4):
+        on("set24","needle","load")
+        if n==2:
+            on("sg2")
+            ang,sag=keyed([(233,-105,0.0),(296,-105,0.0),(305,-45,0.04),(320,-45,0.04),(328,10,0.09),(340,10,0.09),(348,60,0.14),(372,60,0.14),(392,-70,0.0),(437,-70,0.0)],f)
+            for t0 in (305,328,348,392):
+                if f>t0: w=math.exp(-(f-t0)/6)*math.sin((f-t0)*1.1); ang+=14*w; sag+=0.03*w
+            for i,o in enumerate(S["coins"]):
+                t=(f-(300+i*4))/12; hide(o,not(0<=t<=1)); o.location=lob((0.62,-0.2,1.25),(-0.5,-0.2,1.2),t,0.75); o.rotation_euler=(0,0,f*0.5+i)
+            t=(f-376)/61; hide(S["tuft"],f<376)
+            for c in S["tuft"].children: c.hide_render=f<376
+            S["tuft"].location=(-0.28+0.14*math.sin(t*9)-0.4*ease(t*1.3),-0.35,0.9+1.9*ease(t)); S["tuft"].rotation_euler=(f*0.03,f*0.05,0); S["tuft"].scale=(1.3,)*3
+        else:
+            ang,sag=keyed([(829,-105,0.0),(850,-105,0.0),(880,100,0.17),(886,125,0.21),(1011,125,0.21)],f)
+            if f>886: ang+=8*math.exp(-(f-886)/9)*math.sin((f-886)*1.2)
+            pop(S["sg4"],f,887)
+            for o,x,y,ph,sp in S["confetti"]:
+                t=(f-938)/24-ph*0.8; hide(o,t<0); t=max(0,t)
+                o.location=(x+0.15*math.sin(t*5+sp),y,4.2-(t%2.0)*2.1); o.rotation_euler=(t*7+sp,t*5,sp)
+        S["needle"].rotation_euler=(0,math.radians(ang),0); S["load"].location=(SX,SY,0.95-sag); S["load"].rotation_euler=(0,0.02*math.sin(f/17),0)
+    elif n==3:
+        on("set3")
+        day=0 if f<536 else 1 if f<602 else 2 if f<799 else 3
+        if day<3: pop(S["day"][day],f,(438,536,602)[day])
+        else: pop(S["sold"],f,799)
+        sk=S["sack3"]; hide(sk,False)
+        for c in sk.children: c.hide_render=False
+        where=Vector((0.32,0,0))
+        if f>=799: where=where.lerp(Vector((0.72,-0.05,0)),ease((f-799)/24))
+        sk.location=where; w=0.0; grow=1.0
+        if day==0:
+            rk=S["rk3"][0]; t=(f-458)/18; hide(S["rk3"][0],f>476)
+            for c in rk.children: c.hide_render=f>476
+            rk.location=hand(f,"he") if f<458 else lob(hand(458,"he"),(0.32,-0.1,0.8),t,0.8)
+            rk.rotation_euler=(0,f*0.2,0); w=max(0,f-476); burst(S["puff3"],f,476,(0.32,-0.2,0.95),0.45,18)
+        elif day==1:
+            w=0
+            for i,rk in enumerate(S["rk3"]):
+                t0=548+i*8; t=(f-t0)/13; vis=f>=t0-10 and t<=1
+                for c in rk.children: c.hide_render=not vis
+                rk.location=hand(f,"he") if f<t0 else lob((0.1,0.05,1.3),(0.32,-0.1,0.8),t,0.75); rk.rotation_euler=(0,f*0.2+i,0)
+                if f>t0+13: w=f-t0-13
+            burst(S["puff3"],f,577,(0.32,-0.2,0.95),0.5,18)
+        elif day==2:
+            grow=1+0.28*ease((f-610)/130)
+            if f<751:
+                i=int((f-602)/17); t=((f-602)%17)/13
+                rk=S["rk3"][i%3]
+                for c in rk.children: c.hide_render=t>1
+                rk.location=lob((0.0,0.05,1.25),(0.34,-0.1,0.95*grow),t,0.8); rk.rotation_euler=(0,f*0.25,0); w=(f-602)%17
+            else:
+                sk.location=(1.25,0.7,0)
+                for k_ in ("boulder","wad"):
+                    for c in S[k_].children: c.hide_render=False
+                S["boulder"].location=(0.5,-0.05,0.45); S["boulder"].rotation_euler=(0,0.03*math.sin(f*0.9)*(f<790),0)
+                t=ease((f-757)/24); S["wad"].location=hand(f,"he").lerp(Vector((0.3,-0.62,0.5)),t); S["wad"].scale=(1-0.35*t,)*3
+        squash=math.exp(-w/4)*math.cos(w*0.95) if w>0 else 0
+        sk.scale=(grow*(1+0.12*squash),grow*(1+0.12*squash),grow*(1-0.18*squash))
+    elif n in (5,6):
+        on("hoist","rope1","rope2")
+        rise=ease((f-1070)/80) if n==5 else 1.0
+        bottom=0.02+(2.24-0.02)*rise if n==5 else 2.24
+        sx,sy=HX+0.02,HY-0.28
+        sx=HX*(1-rise)+(-0.1)*rise if n==5 else -0.1
+        if n==5 and rise<1: sx=0.55+(-0.1-0.55)*rise
+        sway=0.05*math.sin(f/11)*(rise>0.9) if f<1200 else 0
+        sk=S["sack5"]
+        for c in sk.children: c.hide_render=False
+        sk.location=(sx+sway,0.05,bottom); sk.rotation_euler=(0,sway*0.8+(0.07*math.sin(f*1.7) if 1179<=f<1200 else 0),0)
+        top=Vector((sx+sway,0.05,bottom+0.92)); pulley=Vector((HX,HY,3.43))
+        def rope_(name,a,b):
+            o=S[name]; d=b-a; o.location=(a+b)/2; o.rotation_euler=d.to_track_quat('Z','Y').to_euler(); o.scale=(1,1,d.length)
+            for c in o.children: c.hide_render=False
+        rope_("rope1",top,pulley); rope_("rope2",pulley,hand(f,"bu",True))
+        if n==5: pop(S["sg5"],f,1056)
+        if n==6:
+            if f>=1202:
+                on("tear"); S["tear"].location=sk.location; op=ease((f-1202)/36); S["tear"].scale=(0.4+0.8*op,1,0.5+0.6*op)
+            burst(S["fluff6"],f,1204,(sx,-0.3,2.6),0.9,34)
+            for o,t0,dx,dy in S["rain"]:
+                for c in o.children: c.hide_render=f<t0-30
+                hit_z=head(int(min(max(f,1239),1362)),"he").z+0.42
+                if f<t0-30: continue
+                t=(f-(t0-12))/12
+                start=Vector((sx+dx*0.18,-0.12,2.42))
+                if t<0: o.location=start; hide(o,True); continue
+                onhead=abs(dx)<0.45
+                land=Vector((-.1+dx*0.35,-0.2,hit_z)) if onhead else Vector((sx+dx*1.15,-0.3+dy*0.25,0.09))
+                if t<=1: o.location=start.lerp(land,t*t)
+                else:
+                    u=min(1,(f-t0)/14); end=Vector((-.1+(1 if dx>0 else -1)*(0.55+abs(dx)),-0.35+dy*0.25,0.09))
+                    o.location=lob(land,end,u,0.35) if onhead else land
+                hide(o,False); o.rotation_euler=(min(f,t0+14)*0.3,dx*6,0)
+            burst(S["dust"],f,1270,(-.1,-0.35,0.15),1.3,40)
+            pop(S["crash"],f,1239); 
+            if f>1262: hide(S["crash"],True)
+            for i,o in enumerate(S["stars"]):
+                hide(o,f<1296); a=f*0.16+i*1.256; o.location=head(f)+Vector((0.42*math.cos(a),0.3*math.sin(a)-0.1,0.55+0.05*math.sin(a*2)))
+    elif n==7:
+        on("set7")
+        if 1442<=f: pop(S["sg7"],f,1442)
+        for i,o in enumerate(S["stars"]):
+            for c in o.children: c.hide_render=f>=1442
+            a=f*0.14+i*1.256; o.location=head(f)+Vector((0.45*math.cos(a),0.3*math.sin(a)-0.1,0.66+0.05*math.sin(a*2)))
+        if f>=1442:
+            for c in S["light"].children: c.hide_render=False
+            S["light"].location=hand(f,"he")+Vector((0.02,0,0.14+0.03*math.sin(f/6)))
+    bpy.context.view_layer.update()
 # sun + sky
 sd=bpy.data.lights.new("s",'SUN'); sd.energy=4.2; sd.angle=math.radians(2.5); sd.color=(1.0,0.9,0.76)
 so=link(bpy.data.objects.new("s",sd)); so.rotation_euler=(math.radians(48),0,math.radians(-34))
@@ -278,11 +578,18 @@ if ASSETS:   # camera sees the Poly Haven sky (saturated); lighting keeps the fl
     hs=N("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value=1.3; hs.inputs["Value"].default_value=1.0
     L(rot.outputs[0],env.inputs[0]); L(env.outputs[0],hs.inputs["Color"]); L(hs.outputs[0],bgc.inputs[0]); bgc.inputs[1].default_value=0.85
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=A.samples; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'
-cy.seed=0; cy.use_animated_seed=False; cy.use_adaptive_sampling=False; cy.transparent_max_bounces=32; cy.max_bounces=8
+cy.seed=0; cy.use_animated_seed=False; cy.use_adaptive_sampling=False; cy.transparent_max_bounces=48; cy.max_bounces=8
 sc.render.use_persistent_data=True
 sc.render.resolution_x=1080; sc.render.resolution_y=1920; sc.render.resolution_percentage=A.pct
 sc.view_settings.view_transform='Standard'
-a,_,b=A.frames.partition("-")
-for fr in range(int(a),int(b or a)+1):
-    t0=time.time(); pose(fr); sc.render.filepath=os.path.join(ROOT,A.out,f"f{fr:04d}.png"); bpy.ops.render.render(write_still=True)
+frames=[]
+for part in A.frames.split(","):
+    a,_,b=part.partition("-"); frames+=range(int(a),int(b or a)+1)
+try: from PIL import Image,ImageFilter,ImageEnhance
+except ImportError: Image=None
+for fr in frames:
+    t0=time.time(); pose(fr); path=os.path.join(ROOT,A.out,f"f{fr:04d}.png"); sc.render.filepath=path; bpy.ops.render.render(write_still=True)
+    if Image:   # crisper lines, richer colour
+        im=Image.open(path).convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.6*A.pct/100,percent=70,threshold=2))
+        ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.12)).enhance(1.05).save(path)
     print(f"TIME frame {fr} {time.time()-t0:.1f}s",flush=True)

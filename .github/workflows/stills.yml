@@ -1,0 +1,41 @@
+name: preview-still
+on:
+  push:
+    branches: [main]
+    paths: ["stills.txt"]
+permissions: { contents: read }
+jobs:
+  still:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        frames: ["58,190", "330,425", "480,566", "690,772", "905,975", "1140,1268", "1330,1425", "1545"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+          pip install -q bpy==5.3.1 pillow
+      - run: python scripts/fetch_assets.py
+      - env: { FRAMES: "${{ matrix.frames }}" }
+        run: python -u scripts/render.py --frames "$FRAMES" --pct 100 --samples 40
+      - uses: actions/upload-artifact@v4
+        with: { name: "still-${{ strategy.job-index }}", path: out/*.png, retention-days: 7 }
+  kumpul:
+    needs: still
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: still-*, path: still, merge-multiple: true }
+      - name: Simpan ke branch still
+        run: |
+          cd still
+          git init -q -b still
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add . && git commit -q -m "Preview still run $GITHUB_RUN_NUMBER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" still
