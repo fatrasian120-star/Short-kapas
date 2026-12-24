@@ -285,12 +285,13 @@ def hide(g,flag):
     for c in g.children_recursive: c.hide_render=flag
 def ease(t): t=max(0,min(1,t)); return t*t*t*(t*(t*6-15)+10)
 def keyed(keys,f):
-    if f<=keys[0][0]: return keys[0][1:]
+    V=lambda v: tuple(Vector(p) if isinstance(p,tuple) else p for p in v)
+    if f<=keys[0][0]: return V(keys[0][1:])
     for a,b in zip(keys,keys[1:]):
         if a[0]<=f<=b[0]:
             t=ease((f-a[0])/(b[0]-a[0])) if b[0]>a[0] else 1
-            return tuple(Vector(p).lerp(Vector(q),t) if isinstance(p,tuple) else p+(q-p)*t for p,q in zip(a[1:],b[1:]))
-    return keys[-1][1:]
+            return tuple(p.lerp(q,t) if isinstance(p,Vector) else p+(q-p)*t for p,q in zip(V(a[1:]),V(b[1:])))
+    return V(keys[-1][1:])
 def lob(p0,p1,t,h):
     t=max(0,min(1,t)); return Vector(p0).lerp(Vector(p1),t)+Vector((0,0,h*4*t*(1-t)))
 def pop(o,f,t0,base=1.0):
