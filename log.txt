@@ -1,0 +1,25 @@
+tanah dry_ground_01
+rumput leafy_grass
+anyaman bamboo_wall
+genteng roof_tiles_14
+jerami thatch_roof_angled
+kulit bark_brown_02
+papan weathered_planks
+batu rock_boulder_dry
+kain denim_fabric
+goni hessian_230
+model rock_07 2184088 27830
+model rock_moss_set_01 1937065 63127
+model namaqualand_boulder_02 5139304 183681
+model grass_medium_01 3065099 1606633
+model grass_medium_02 801474 1043926
+model shrub_01 6877527 282224
+model shrub_02 1966425 52317
+model fern_02 1146361 6232
+model wicker_basket_01 2730151 22276
+model wooden_bucket_01 2331642 5116
+model watering_can_metal_01 2611187 11837
+model barrel_03 574136 1473
+model wooden_crate_01 2277087 6576
+terlalu besar tree_small_02 100974143
+terlalu besar island_tree_02 46172406
