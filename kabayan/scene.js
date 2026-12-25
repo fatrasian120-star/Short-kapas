@@ -24,6 +24,9 @@ const ball=(r,c,p,par,sc)=>{const m=mesh(new THREE.SphereGeometry(r,24,18),typeo
 const cyl=(a,b,h,c,p,par,n=16)=>mesh(new THREE.CylinderGeometry(a,b,h,n),typeof c=='object'?c:M(c),p,par);
 const cap=(r,l,c,p,par)=>mesh(new THREE.CapsuleGeometry(r,l,6,14),typeof c=='object'?c:M(c),p,par);
 const grp=(p,par=S)=>{const g=new THREE.Group();if(p)g.position.set(...p);par.add(g);return g};
+// muka gaya kit
+const FACE={};{const names=[];for(const w of['kabayan','abah']){names.push(w+'_back');for(const md of['biasa','senang','tawa','kaget','malas','bingung','marah'])for(let m=0;m<4;m++)for(let b=0;b<2;b++)names.push(`${w}_${md}_${m}_${b}`)}
+await Promise.all(names.map(async n=>{const t=await TL.loadAsync('/faces/'+n+'.png');t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;FACE[n]=t}))}
 // langit
 const skyU={top:{value:new THREE.Color()},bot:{value:new THREE.Color()},awan:{value:new THREE.Color()},T:{value:0}};
 mesh(new THREE.SphereGeometry(150,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyU,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 top,bot,awan;uniform float T;varying vec3 v;
@@ -110,27 +113,18 @@ function makeChar(o){const root=grp();const body=grp([0,1.12,0],root);const skin
  const torso=grp([0,0,0],body);mesh(new THREE.CapsuleGeometry(.34,.45,8,20),M(o.shirt),[0,.42,0],torso).scale.z=.75;cyl(.33,.36,.22,o.pants,[0,.08,0],torso).scale.z=.75;cyl(.345,.345,.09,o.belt,[0,.2,0],torso).scale.z=.77;
  for(let i=0;i<3;i++)ball(.028,0xf5e9c8,[0,.38+i*.14,.262],torso);
  const sarung=mesh(new THREE.TorusGeometry(.4,.085,10,30),M(0xffffff,.9,{map:tex(128,32,(g,w,h)=>{g.fillStyle=o.s1;g.fillRect(0,0,w,h);g.fillStyle=o.s2;for(let i=0;i<w;i+=16)g.fillRect(i,0,6,h);g.fillRect(0,13,w,6)},6,1)}),[0,.46,0],torso);sarung.rotation.set(PI/2-.15,.72,0);sarung.scale.set(1,.72,1);
- const head=grp([0,1.02,0],torso);cyl(.11,.12,.18,skin,[0,0,0],head);const hd=grp([0,.42,0],head);ball(.4,skin,[0,0,0],hd,[1,1.05,.95]);
- for(const s of[-1,1]){ball(.085,skin,[s*.4,-.02,0],hd,[.6,1,.8])}
- const eyes=[],brows=[],lids=[];for(const s of[-1,1]){const e=grp([s*.145,.05,.34],hd);ball(.098,0xffffff,[0,0,0],e,[1,1.15,.55]);ball(.048,0x1c120c,[0,0,.05],e);ball(.014,M(0xffffff,.2,{emissive:0xffffff}),[.018,.022,.092],e);eyes.push(e);
-  const b=box(.18,.045,.05,o.hair,[s*.15,.2,.37],hd);brows.push(b);
-  const happy=mesh(new THREE.TorusGeometry(.085,.022,8,16,PI),M(0x1c120c),[s*.145,.035,.385],hd);happy.visible=false;lids.push(happy)}
- ball(.07,M(o.nose,.7),[0,-.07,.39],hd,[1,.85,.8]);
- const mouth=grp([0,-.21,.34],hd);const mo=ball(.11,0x4a1210,[0,0,0],mouth,[1.2,.5,.45]);ball(.06,0xe0606a,[0,-.045,.025],mouth,[1.2,.45,.6]);box(.13,.028,.03,0xffffff,[0,.04,.045],mouth);
- const smile=mesh(new THREE.TorusGeometry(.11,.02,8,18,PI),M(0x5a1a14),[0,-.17,.365],hd);smile.rotation.z=PI;
- const sweat=ball(.06,M(0x8fd6ff,.2),[.36,.2,.22],hd,[.8,1.3,.8]);
- if(o.iket){const k=mesh(new THREE.SphereGeometry(.42,24,12,0,PI*2,0,PI*.36),M(0xffffff,.9,{map:tex(128,128,speck('#5a2f1a',['#d9a441','#3a1c0e','#e8c77a'],160,5),3,2)}),[0,.04,0],hd);mesh(new THREE.TorusGeometry(.375,.045,8,32),M(0x3a1c0e),[0,.25,0],hd).rotation.x=PI/2;
-  const t=mesh(new THREE.ConeGeometry(.13,.36,4),M(0x5a2f1a),[.12,.52,-.08],hd);t.rotation.z=-.5;const t2=mesh(new THREE.ConeGeometry(.1,.3,4),M(0x6e3a20),[-.16,.46,-.1],hd);t2.rotation.z=.8;
-  ball(.4,o.hair,[0,.04,-.11],hd,[1.01,1,.86])}
- else{cyl(.29,.33,.3,0x17171c,[0,.42,-.02],hd,24).scale.z=1.1;
-  for(let i=0;i<26;i++){const u=rnd(-1,1),v=rnd(0,1);ball(rnd(.07,.1),0xf0f0ec,[u*.24*(1-v*.4),-.27-v*.22,.3-Math.abs(u)*.14-v*.06],hd)}
-  for(const s of[-1,1]){const k=cap(.048,.16,0xf0f0ec,[s*.11,-.15,.4],hd);k.rotation.z=s*1.2;ball(.14,0xf0f0ec,[s*.33,.14,-.05],hd,[.6,1,1])}}
+ const head=grp([0,1.02,0],torso);const hd=grp([0,.36,0],head);
+ const wajah=new THREE.Mesh(new THREE.PlaneGeometry(1.41,1.41),new THREE.MeshBasicMaterial({map:FACE[o.who+'_biasa_0_0'],alphaTest:.5,toneMapped:false,fog:false}));wajah.castShadow=true;
+ wajah.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:FACE[o.who+'_back'],alphaTest:.5});hd.add(wajah);
+ if(o.iket){const topi=grp([0,.11,0],hd);mesh(new THREE.SphereGeometry(.47,28,12,0,PI*2,0,PI*.34),M(0xffffff,.9,{map:tex(128,128,speck('#5a2f1a',['#d9a441','#3a1c0e','#e8c77a'],160,5),3,2)}),[0,.02,0],topi);mesh(new THREE.TorusGeometry(.41,.045,8,36),M(0x3a1c0e),[0,.25,0],topi).rotation.x=PI/2;
+  const t=mesh(new THREE.ConeGeometry(.13,.36,4),M(0x5a2f1a),[.14,.56,-.08],topi);t.rotation.z=-.5;const t2=mesh(new THREE.ConeGeometry(.1,.3,4),M(0x6e3a20),[-.18,.5,-.1],topi);t2.rotation.z=.8}
+ else{cyl(.33,.37,.3,0x17171c,[0,.48,0],hd,28)}
  const lidi=M(0x0b0b0d,.55);
  const arm=s=>{const sh=grp([s*.37,.78,0],torso);cap(.036,.4,lidi,[0,-.21,0],sh);const el=grp([0,-.42,0],sh);ball(.04,lidi,[0,0,0],el);cap(.034,.38,lidi,[0,-.2,0],el);const ha=grp([0,-.4,0],el);ball(.075,lidi,[0,0,0],ha);return{sh,el,ha}};
  const leg=s=>{const hp=grp([s*.15,0,0],body);cap(.044,.54,lidi,[0,-.27,0],hp);const kn=grp([0,-.55,0],hp);ball(.048,lidi,[0,0,0],kn);cap(.042,.48,lidi,[0,-.26,0],kn);ball(.12,lidi,[0,-.52,.07],kn,[.85,.48,1.45]);return{hp,kn}};
- return{root,body,torso,head,hd,eyes,lids,brows,mouth,smile,sweat,aL:arm(-1),aR:arm(1),lL:leg(-1),lR:leg(1)}}
-const K=makeChar({skin:0xd99a66,nose:0xc98252,shirt:0x2b3350,pants:0x181820,belt:0x8a2f22,hair:0x1c130c,iket:true,s1:'#a3262a',s2:'#f0c04a'});
-const A=makeChar({skin:0xc98a5c,nose:0xb8744a,shirt:0xf1ead8,pants:0x4a3b2a,belt:0x222222,hair:0xeeeeee,iket:false,s1:'#1f6f5a',s2:'#e8e2c8'});
+ return{root,body,torso,head,hd,wajah,who:o.who,key:o.who+'_biasa_0_0',aL:arm(-1),aR:arm(1),lL:leg(-1),lR:leg(1)}}
+const K=makeChar({who:'kabayan',skin:0xd99a66,nose:0xc98252,shirt:0x2b3350,pants:0x181820,belt:0x8a2f22,hair:0x1c130c,iket:true,s1:'#a3262a',s2:'#f0c04a'});
+const A=makeChar({who:'abah',skin:0xc98a5c,nose:0xb8744a,shirt:0xf1ead8,pants:0x4a3b2a,belt:0x222222,hair:0xeeeeee,iket:false,s1:'#1f6f5a',s2:'#e8e2c8'});
 // properti di tangan
 const bakul=grp([0,-.22,.05],K.aR.ha);cyl(.24,.17,.26,0xb98f4f,[0,0,0],bakul);mesh(new THREE.TorusGeometry(.2,.022,8,24,PI),M(0x8b6a34),[0,.12,0],bakul);for(let i=0;i<4;i++){const f=fish(bakul,[rnd(-.08,.08),.16+i*.02,rnd(-.08,.08)],.6);f.rotation.set(-PI/2,0,i)}
 const skop=grp([0,0,0],K.aR.ha);cyl(.03,.03,1,0x8b5a30,[0,-.25,.1],skop).rotation.x=-.5;box(.24,.3,.04,0x8f9498,[0,-.74,.36],skop).rotation.x=-.5;
@@ -160,11 +154,12 @@ const im=new THREE.InstancedMesh(g,goyang(new THREE.MeshStandardMaterial({color:
 DAUN.forEach(([x,y,z,s,ry,rx,rz,k],i)=>{d.position.set(x,y,z);d.rotation.set(rx-.5,ry,rz);d.scale.setScalar(s);d.updateMatrix();im.setMatrixAt(i,d.matrix);im.setColorAt(i,c.set(0x2e7d25).lerp(new THREE.Color(0x8fd23c),k*k))});im.castShadow=true;im.receiveShadow=true;S.add(im)}
 // ---------- pose ----------
 function reset(c){c.body.position.set(0,1.12,0);c.body.rotation.set(0,0,0);c.torso.rotation.set(0,0,0);c.head.rotation.set(0,0,0);for(const[a,s]of[[c.aL,-1],[c.aR,1]]){a.sh.rotation.set(0,0,s*.14);a.el.rotation.set(-.12,0,0)}for(const l of[c.lL,c.lR]){l.hp.rotation.set(0,0,0);l.kn.rotation.set(0,0,0)}c.root.visible=true}
-function face(c,t,{open=0,mood='biasa',talk=false}={}){const bl=(t*1.0+(c===A?1.7:0))%3.4<.12;const happy=mood=='senang'||mood=='tawa';
- c.eyes.forEach((e,i)=>{e.visible=!happy;const w=mood=='kaget'?1.3:1;e.scale.set(w,bl||mood=='malas'?(bl?.1:.55):w,1);c.lids[i].visible=happy});
- c.brows.forEach((b,i)=>{const s=i?1:-1;b.position.y=mood=='kaget'?.27:mood=='malas'?.17:.2;b.rotation.z=mood=='malas'?-s*.28:mood=='marah'?s*.35:mood=='bingung'?(i?.35:.05):-s*.05});
- let o=open;if(talk)o=Math.max(o,.18+.75*Math.abs(Math.sin(t*13)*Math.sin(t*7.3+1)));if(mood=='tawa')o=.85+.15*Math.sin(t*18);if(mood=='kaget')o=Math.max(o,.8);
- c.mouth.visible=o>.05;c.mouth.scale.set(1,o*1.7,1);c.smile.visible=o<=.05;c.smile.rotation.z=mood=='malas'||mood=='bingung'?0:PI;c.sweat.visible=mood=='malas'||mood=='bingung'}
+function face(c,t,{open=0,mood='biasa',talk=false}={}){const bl=(t+(c===A?1.7:0))%3.4<.12;let o=open;if(talk)o=Math.max(o,.18+.75*Math.abs(Math.sin(t*13)*Math.sin(t*7.3+1)));if(mood=='tawa')o=.75+.25*Math.sin(t*18);if(mood=='kaget')o=Math.max(o,.8);
+ const m=o<.08?0:o<.33?1:o<.66?2:3;c.key=`${c.who}_${mood}_${m}_${bl?1:0}`}
+function hadapMuka(c){const hp=new THREE.Vector3(),q=new THREE.Quaternion();c.hd.getWorldPosition(hp);c.torso.getWorldQuaternion(q);const fw=new THREE.Vector3(0,0,1).applyQuaternion(q),kc=cam.position.clone().sub(hp);
+ let a=Math.atan2(kc.x,kc.z)-Math.atan2(fw.x,fw.z);a=Math.atan2(Math.sin(a),Math.cos(a));const key=Math.abs(a)>1.95?c.who+'_back':c.key;c.wajah.material.map=FACE[key];
+ c.hd.getWorldQuaternion(q);const roll=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-c.head.rotation.z*Math.cos(a));c.wajah.quaternion.copy(q.invert().multiply(cam.quaternion).multiply(roll));
+ const g=clamp((sun.intensity-1)/2);c.wajah.material.color.setRGB(lerp(.42,.97,g),lerp(.47,.96,g),lerp(.7,.94,g))}
 function walk(c,sp,t,amp=1){const p=t*sp;const s=Math.sin(p);c.lL.hp.rotation.x=s*.65*amp;c.lR.hp.rotation.x=-s*.65*amp;c.lL.kn.rotation.x=Math.max(0,-Math.cos(p))*1*amp;c.lR.kn.rotation.x=Math.max(0,Math.cos(p))*1*amp;c.aL.sh.rotation.x=-s*.55*amp;c.aR.sh.rotation.x=s*.55*amp;c.body.position.y=1.12+Math.abs(Math.cos(p))*.07*amp}
 const at=(c,x,z,ry)=>{c.root.position.set(x,0,z);c.root.rotation.y=ry};
 const face2=(x0,z0,x1,z1)=>Math.atan2(x1-x0,z1-z0);
@@ -243,5 +238,5 @@ window.renderAt=t=>{const f=new THREE.Vector3();let W=0;for(let i=-4;i<=4;i++){c
  const tg=new THREE.Vector3(f.x,cr(9,t)+f.y,f.z),p=new THREE.Vector3(f.x+cr(6,t)+Math.sin(t*.9)*.05,cr(7,t)+f.y+Math.sin(t*1.3)*.035,f.z+cr(8,t));
  // rumah disembunyikan saat kamera ada di dalamnya untuk adegan kebun
  house.visible=dap.visible=!(f.z<-8.5&&p.z>-9.8&&p.y<8&&p.x>-6&&p.x<8);
- cam.position.copy(p);cam.lookAt(tg);light(t,tg);R.render(S,cam)};
+ cam.position.copy(p);cam.lookAt(tg);light(t,tg);S.updateMatrixWorld(true);hadapMuka(K);hadapMuka(A);R.render(S,cam)};
 window.ready=true;
