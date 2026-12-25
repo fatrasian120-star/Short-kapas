@@ -45,6 +45,6 @@ jobs:
           pip install -q numpy
           python3 kabayan/sfx.py sfx.wav
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          for p in 1 2; do ffmpeg -v error -y -framerate 24 -i frames/%05d.jpg -c:v libx264 -preset slow -b:v 2550k -pix_fmt yuv420p -pass $p -an -movflags +faststart -f mp4 $([ $p = 1 ] && echo /dev/null || echo video.mp4); done
+          for p in 1 2; do ffmpeg -v error -y -framerate 24 -i frames/%05d.jpg -c:v libx264 -preset medium -b:v 2550k -pix_fmt yuv420p -pass $p -an -movflags +faststart -f mp4 $([ $p = 1 ] && echo /dev/null || echo video.mp4); done
           mkdir h && mv video.mp4 sfx.wav h/ && cd h && git init -q && git checkout -qb kabayan && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "hasil kabayan"
           git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} kabayan
