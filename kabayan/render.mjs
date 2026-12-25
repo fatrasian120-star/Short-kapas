@@ -5,7 +5,7 @@ const html='<body style="margin:0"><script type="importmap">{"imports":{"three":
 const srv=http.createServer((q,r)=>{if(q.url=='/'){r.setHeader('content-type','text/html');return r.end(html)}r.setHeader('content-type','text/javascript');fs.createReadStream(path.join(dir,q.url)).pipe(r)}).listen(0);
 const [mode,a,b,out]=process.argv.slice(2);
 const br=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const pg=await br.newPage({viewport:{width:1080,height:1920}});pg.on('pageerror',e=>{console.log('ERR',e.message);process.exit(1)});pg.on('console',m=>{if(m.type()=='error')console.log(m.text())});
+const pg=await br.newPage({viewport:{width:900,height:1600}});pg.on('pageerror',e=>{console.log('ERR',e.message);process.exit(1)});pg.on('console',m=>{if(m.type()=='error')console.log(m.text())});
 await pg.goto('http://localhost:'+srv.address().port+'/');await pg.waitForFunction('window.ready',null,{timeout:60000});
 fs.mkdirSync(out,{recursive:true});
 const list=mode=='at'?a.split(',').map(Number):Array.from({length:b-a+1},(_,i)=>(+a+i)/24);

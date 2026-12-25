@@ -6,7 +6,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -19,8 +19,10 @@ jobs:
         working-directory: kabayan
         run: |
           npm init -y >/dev/null
-          npm i three@0.170.0 playwright@1.56.1
+          npm i three@0.170.0 playwright@1.56.1 @dgreenheck/ez-tree@1.1.0
           npx playwright install --with-deps chromium
+          git fetch -q --depth=1 origin aset && mkdir ph && git archive FETCH_HEAD | tar -x -C ph
+          cp node_modules/@dgreenheck/ez-tree/src/lib/assets/leaves/{oak,ash}_color.png ph/
           mkdir assets && cd assets
           B=https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures
           for f in terrain/grasslight-big.jpg hardwood2_diffuse.jpg hardwood2_bump.jpg brick_diffuse.jpg brick_bump.jpg waternormals.jpg equirectangular/quarry_01_1k.hdr equirectangular/moonless_golf_1k.hdr equirectangular/spruit_sunrise_1k.hdr planets/moon_1024.jpg; do curl -sfL --retry 3 -o "$(basename $f)" "$B/$f"; done
@@ -28,7 +30,10 @@ jobs:
         working-directory: kabayan
         run: |
           A=$(( ${{ matrix.i }} * 98 )); Z=$(( A + 97 )); [ $Z -gt 1955 ] && Z=1955
-          node render.mjs range $A $Z out
+          M=$(( (A + Z) / 2 ))
+          node render.mjs range $A $M out & P1=$!
+          node render.mjs range $(( M + 1 )) $Z out & P2=$!
+          wait $P1; wait $P2
       - uses: actions/upload-artifact@v4
         with: {name: "f${{ matrix.i }}", path: kabayan/out, compression-level: 0}
   gabung:
@@ -45,6 +50,6 @@ jobs:
           pip install -q numpy
           python3 kabayan/sfx.py sfx.wav
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          for p in 1 2; do ffmpeg -v error -y -framerate 24 -i frames/%05d.jpg -c:v libx264 -preset medium -b:v 2550k -pix_fmt yuv420p -pass $p -an -movflags +faststart -f mp4 $([ $p = 1 ] && echo /dev/null || echo video.mp4); done
+          for p in 1 2; do ffmpeg -v error -y -framerate 24 -i frames/%05d.jpg -vf scale=1080:1920:flags=lanczos,unsharp=5:5:0.5 -c:v libx264 -preset medium -b:v 2550k -pix_fmt yuv420p -pass $p -an -movflags +faststart -f mp4 $([ $p = 1 ] && echo /dev/null || echo video.mp4); done
           mkdir h && mv video.mp4 sfx.wav h/ && cd h && git init -q && git checkout -qb kabayan && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "hasil kabayan"
           git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} kabayan
