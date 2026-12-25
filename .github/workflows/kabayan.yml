@@ -5,7 +5,7 @@ on:
     paths: [render-kabayan.txt]
 jobs:
   render:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -33,7 +33,7 @@ jobs:
         with: {name: "f${{ matrix.i }}", path: kabayan/out, compression-level: 0}
   gabung:
     needs: render
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
